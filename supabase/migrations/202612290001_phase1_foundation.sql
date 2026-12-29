@@ -428,11 +428,8 @@ for select to authenticated using (public.is_active_org_member(organisation_id))
 
 create policy "project members read project" on public.projects
 for select to authenticated using (public.has_active_project_access(id, organisation_id));
-create policy "org members create projects" on public.projects
-for insert to authenticated with check (
-  public.is_org_admin(organisation_id)
-  and created_by = (select auth.uid())
-);
+-- Project inserts are intentionally available only through create_my_project(),
+-- which creates the project and its initial project_admin membership atomically.
 create policy "project managers update project" on public.projects
 for update to authenticated using (public.can_manage_project(id, organisation_id))
 with check (public.can_manage_project(id, organisation_id));
