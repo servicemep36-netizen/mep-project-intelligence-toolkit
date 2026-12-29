@@ -1,4 +1,4 @@
-name: MEP application validation
+name: MEP application and database validation
 
 on:
   push:
@@ -6,10 +6,12 @@ on:
       - phase-1/architecture-design
     paths:
       - "app/**"
+      - "supabase/**"
       - ".github/workflows/app-validation.yml"
   pull_request:
     paths:
       - "app/**"
+      - "supabase/**"
       - ".github/workflows/app-validation.yml"
   workflow_dispatch:
 
@@ -17,7 +19,7 @@ permissions:
   contents: read
 
 jobs:
-  validate:
+  validate-app:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -38,3 +40,95 @@ jobs:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
         run: npm run build
+
+  validate-database-migration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: mep_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d mep_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: mep_test
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Prepare minimal Supabase Auth test schema
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          create role anon nologin;
+          create role authenticated nologin;
+          create schema auth;
+          create table auth.users (id uuid primary key);
+          create or replace function auth.uid()
+          returns uuid
+          language sql stable
+          as $$
+            select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid;
+          $$;
+          grant usage on schema auth to authenticated;
+          grant execute on function auth.uid() to authenticated;
+          SQL
+      - name: Apply migration to disposable PostgreSQL database
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612290001_phase1_foundation.sql
+      - name: Verify schema, RLS, and onboarding functions
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          do $$
+          declare
+            table_count integer;
+            rls_count integer;
+          begin
+            select count(*) into table_count
+            from information_schema.tables
+            where table_schema = 'public'
+              and table_name in (
+                'organisations','profiles','organisation_members','projects',
+                'project_members','discipline_catalog','project_disciplines',
+                'systems','equipment','documents','technical_issues',
+                'interface_register','audit_logs'
+              );
+            if table_count <> 13 then
+              raise exception 'Expected 13 foundation tables, found %', table_count;
+            end if;
+
+            select count(*) into rls_count
+            from pg_class c
+            join pg_namespace n on n.oid = c.relnamespace
+            where n.nspname = 'public'
+              and c.relname in (
+                'organisations','profiles','organisation_members','projects',
+                'project_members','discipline_catalog','project_disciplines',
+                'systems','equipment','documents','technical_issues',
+                'interface_register','audit_logs'
+              )
+              and c.relrowsecurity;
+            if rls_count <> 13 then
+              raise exception 'RLS is not enabled on all 13 tables; found %', rls_count;
+            end if;
+
+            if to_regprocedure('public.create_my_organisation(text)') is null then
+              raise exception 'Organisation bootstrap function missing';
+            end if;
+            if to_regprocedure('public.create_my_project(uuid,text,text,text,text)') is null then
+              raise exception 'Project bootstrap function missing';
+            end if;
+          end $$;
+          SQL
