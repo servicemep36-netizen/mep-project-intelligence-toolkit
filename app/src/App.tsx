@@ -84,7 +84,7 @@ export default function App() {
     if (!supabase) return;
     setBusy(true);
     setMessage('');
-    const { data, error } = await supabase.rpc('create_my_organisation', {
+    const { error } = await supabase.rpc('create_my_organisation', {
       org_name: organisationName,
     });
     if (error) {
