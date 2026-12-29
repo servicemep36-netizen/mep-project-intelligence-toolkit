@@ -284,15 +284,6 @@ as $$
     );
 $$;
 
-revoke all on function public.is_active_org_member(uuid) from public;
-revoke all on function public.is_org_admin(uuid) from public;
-revoke all on function public.has_active_project_access(uuid, uuid) from public;
-revoke all on function public.can_manage_project(uuid, uuid) from public;
-grant execute on function public.is_active_org_member(uuid) to authenticated;
-grant execute on function public.is_org_admin(uuid) to authenticated;
-grant execute on function public.has_active_project_access(uuid, uuid) to authenticated;
-grant execute on function public.can_manage_project(uuid, uuid) to authenticated;
-
 create or replace function public.is_org_admin(target_org uuid)
 returns boolean
 language sql stable security definer
@@ -306,6 +297,52 @@ as $
       and m.role in ('owner','admin')
   );
 $;
+
+-- First-organisation bootstrap: each authenticated user may create an organisation
+-- and become its owner in one transaction. No client-supplied user ID is trusted.
+create or replace function public.create_my_organisation(org_name text)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  new_org_id uuid;
+  current_user_id uuid := auth.uid();
+begin
+  if current_user_id is null then
+    raise exception 'Authentication required';
+  end if;
+
+  if org_name is null or length(trim(org_name)) = 0 or length(trim(org_name)) > 120 then
+    raise exception 'Organisation name must be between 1 and 120 characters';
+  end if;
+
+  insert into public.organisations (name)
+  values (trim(org_name))
+  returning id into new_org_id;
+
+  insert into public.organisation_members (organisation_id, user_id, role, status)
+  values (new_org_id, current_user_id, 'owner', 'active');
+
+  insert into public.profiles (user_id)
+  values (current_user_id)
+  on conflict (user_id) do nothing;
+
+  return new_org_id;
+end;
+$;
+
+revoke all on function public.is_active_org_member(uuid) from public;
+revoke all on function public.is_org_admin(uuid) from public;
+revoke all on function public.has_active_project_access(uuid, uuid) from public;
+revoke all on function public.can_manage_project(uuid, uuid) from public;
+revoke all on function public.create_my_organisation(text) from public;
+grant execute on function public.is_active_org_member(uuid) to authenticated;
+grant execute on function public.is_org_admin(uuid) to authenticated;
+grant execute on function public.has_active_project_access(uuid, uuid) to authenticated;
+grant execute on function public.can_manage_project(uuid, uuid) to authenticated;
+grant execute on function public.create_my_organisation(text) to authenticated;
 
 -- ---------- RLS ----------
 alter table public.organisations enable row level security;
