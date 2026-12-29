@@ -1,0 +1,35 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
+
+:root {
+  font-family: 'DM Sans', sans-serif;
+  color: #edf3fb;
+  background: #0b1422;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; min-height: 100vh; background: radial-gradient(ellipse at 80% 0%, #1b3552 0%, #0b1422 48%); }
+.shell { max-width: 1180px; margin: 0 auto; padding: 28px 34px 24px; }
+.topbar { display: flex; align-items: center; gap: 14px; border-bottom: 1px solid #29384b; padding-bottom: 22px; }
+.brand-mark { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 12px; background: #d6e9ff; color: #12243a; font: 800 15px Manrope, sans-serif; }
+.topbar strong { font: 700 16px Manrope, sans-serif; }
+.eyebrow { margin: 0 0 6px; color: #8eb9e7; font-size: 10px; font-weight: 700; letter-spacing: .16em; }
+.environment { margin-left: auto; border: 1px solid #40556d; border-radius: 99px; padding: 7px 11px; color: #b7c9dd; font-size: 10px; letter-spacing: .08em; }
+.hero { padding: 82px 0 68px; max-width: 760px; }
+.hero h1 { margin: 14px 0 18px; font: 800 clamp(38px, 6vw, 66px)/1.08 Manrope, sans-serif; letter-spacing: -.045em; }
+.hero h1 span { color: #8eb9e7; }
+.intro { max-width: 650px; color: #b7c5d6; font-size: 16px; line-height: 1.8; }
+.status-line { display: inline-flex; align-items: center; gap: 9px; margin-top: 22px; color: #b9d7c9; font-size: 12px; }
+.status-dot { width: 7px; height: 7px; border-radius: 50%; background: #61c69a; box-shadow: 0 0 12px #61c69a88; }
+.section-heading { display: flex; align-items: end; justify-content: space-between; margin-bottom: 18px; }
+.section-heading h2 { margin: 0; font: 700 24px Manrope, sans-serif; }
+.phase-label { color: #91a5bb; font-size: 10px; letter-spacing: .13em; }
+.foundation-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.foundation-card { min-height: 210px; padding: 22px 19px; border: 1px solid #2b4058; border-radius: 14px; background: linear-gradient(145deg, #17283c, #101c2c); }
+.card-number { color: #8eb9e7; font: 700 12px Manrope, sans-serif; }
+.foundation-card h3 { margin: 26px 0 9px; font: 700 16px/1.35 Manrope, sans-serif; }
+.foundation-card p { min-height: 58px; margin: 0; color: #a9b9cb; font-size: 12px; line-height: 1.65; }
+.planned { display: inline-block; margin-top: 16px; color: #8199b3; font-size: 9px; font-weight: 700; letter-spacing: .12em; }
+footer { display: flex; justify-content: space-between; gap: 14px; margin-top: 42px; padding-top: 17px; border-top: 1px solid #29384b; color: #7f91a6; font-size: 10px; }
+@media (max-width: 850px) { .foundation-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 560px) { .shell { padding: 20px 18px; } .hero { padding: 60px 0 48px; } .foundation-grid { grid-template-columns: 1fr; } .environment { display: none; } footer { flex-direction: column; } }
