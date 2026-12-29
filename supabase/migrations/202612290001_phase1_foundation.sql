@@ -436,15 +436,43 @@ with check (public.can_manage_project(id, organisation_id));
 
 create policy "project members read project membership" on public.project_members
 for select to authenticated using (public.has_active_project_access(project_id, organisation_id));
-create policy "project managers and org admins manage membership" on public.project_members
+
+-- Organisation owners/admins may manage all project memberships.
+create policy "organisation admins manage project memberships" on public.project_members
 for all to authenticated
+using (public.is_org_admin(organisation_id))
+with check (public.is_org_admin(organisation_id));
+
+-- Project admins/MEP managers may manage other non-admin memberships only.
+-- They cannot grant project_admin, edit their own membership, or modify an
+-- existing project_admin membership. Organisation admins handle admin grants.
+create policy "project managers manage non-admin memberships" on public.project_members
+for insert to authenticated
+with check (
+  public.can_manage_project(project_id, organisation_id)
+  and role <> 'project_admin'
+  and user_id <> (select auth.uid())
+);
+
+create policy "project managers update non-admin memberships" on public.project_members
+for update to authenticated
 using (
   public.can_manage_project(project_id, organisation_id)
-  or public.is_org_admin(organisation_id)
+  and role <> 'project_admin'
+  and user_id <> (select auth.uid())
 )
 with check (
   public.can_manage_project(project_id, organisation_id)
-  or public.is_org_admin(organisation_id)
+  and role <> 'project_admin'
+  and user_id <> (select auth.uid())
+);
+
+create policy "project managers remove non-admin memberships" on public.project_members
+for delete to authenticated
+using (
+  public.can_manage_project(project_id, organisation_id)
+  and role <> 'project_admin'
+  and user_id <> (select auth.uid())
 );
 
 create policy "authenticated users read discipline catalog" on public.discipline_catalog
