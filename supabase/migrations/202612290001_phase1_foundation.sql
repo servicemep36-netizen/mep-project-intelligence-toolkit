@@ -111,7 +111,7 @@ create table if not exists public.systems (
   foreign key (project_discipline_id, project_id, organisation_id)
     references public.project_disciplines(id, project_id, organisation_id) on delete restrict,
   foreign key (parent_system_id, project_id, organisation_id)
-    references public.systems(id, project_id, organisation_id) on delete set null
+    references public.systems(id, project_id, organisation_id) on delete restrict
 );
 
 create table if not exists public.equipment (
@@ -136,7 +136,7 @@ create table if not exists public.equipment (
   foreign key (project_discipline_id, project_id, organisation_id)
     references public.project_disciplines(id, project_id, organisation_id) on delete restrict,
   foreign key (system_id, project_id, organisation_id)
-    references public.systems(id, project_id, organisation_id) on delete set null
+    references public.systems(id, project_id, organisation_id) on delete restrict
 );
 
 create table if not exists public.documents (
@@ -184,11 +184,11 @@ create table if not exists public.technical_issues (
   unique (project_id, reference_code),
   foreign key (project_id, organisation_id) references public.projects(id, organisation_id) on delete cascade,
   foreign key (system_id, project_id, organisation_id)
-    references public.systems(id, project_id, organisation_id) on delete set null,
+    references public.systems(id, project_id, organisation_id) on delete restrict,
   foreign key (equipment_id, project_id, organisation_id)
-    references public.equipment(id, project_id, organisation_id) on delete set null,
+    references public.equipment(id, project_id, organisation_id) on delete restrict,
   foreign key (source_document_id, project_id, organisation_id)
-    references public.documents(id, project_id, organisation_id) on delete set null
+    references public.documents(id, project_id, organisation_id) on delete restrict
 );
 
 create table if not exists public.interface_register (
@@ -215,13 +215,13 @@ create table if not exists public.interface_register (
   unique (project_id, reference_code),
   foreign key (project_id, organisation_id) references public.projects(id, organisation_id) on delete cascade,
   foreign key (source_system_id, project_id, organisation_id)
-    references public.systems(id, project_id, organisation_id) on delete set null,
+    references public.systems(id, project_id, organisation_id) on delete restrict,
   foreign key (target_system_id, project_id, organisation_id)
-    references public.systems(id, project_id, organisation_id) on delete set null,
+    references public.systems(id, project_id, organisation_id) on delete restrict,
   foreign key (related_equipment_id, project_id, organisation_id)
-    references public.equipment(id, project_id, organisation_id) on delete set null,
+    references public.equipment(id, project_id, organisation_id) on delete restrict,
   foreign key (evidence_document_id, project_id, organisation_id)
-    references public.documents(id, project_id, organisation_id) on delete set null
+    references public.documents(id, project_id, organisation_id) on delete restrict
 );
 
 create table if not exists public.audit_logs (
@@ -285,11 +285,27 @@ as $$
 $$;
 
 revoke all on function public.is_active_org_member(uuid) from public;
+revoke all on function public.is_org_admin(uuid) from public;
 revoke all on function public.has_active_project_access(uuid, uuid) from public;
 revoke all on function public.can_manage_project(uuid, uuid) from public;
 grant execute on function public.is_active_org_member(uuid) to authenticated;
+grant execute on function public.is_org_admin(uuid) to authenticated;
 grant execute on function public.has_active_project_access(uuid, uuid) to authenticated;
 grant execute on function public.can_manage_project(uuid, uuid) to authenticated;
+
+create or replace function public.is_org_admin(target_org uuid)
+returns boolean
+language sql stable security definer
+set search_path = ''
+as $
+  select exists (
+    select 1 from public.organisation_members m
+    where m.organisation_id = target_org
+      and m.user_id = (select auth.uid())
+      and m.status = 'active'
+      and m.role in ('owner','admin')
+  );
+$;
 
 -- ---------- RLS ----------
 alter table public.organisations enable row level security;
@@ -332,10 +348,16 @@ with check (public.can_manage_project(id, organisation_id));
 
 create policy "project members read project membership" on public.project_members
 for select to authenticated using (public.has_active_project_access(project_id, organisation_id));
-create policy "project managers manage membership" on public.project_members
+create policy "project managers and org admins manage membership" on public.project_members
 for all to authenticated
-using (public.can_manage_project(project_id, organisation_id))
-with check (public.can_manage_project(project_id, organisation_id));
+using (
+  public.can_manage_project(project_id, organisation_id)
+  or public.is_org_admin(organisation_id)
+)
+with check (
+  public.can_manage_project(project_id, organisation_id)
+  or public.is_org_admin(organisation_id)
+);
 
 create policy "authenticated users read discipline catalog" on public.discipline_catalog
 for select to authenticated using (is_active = true);
