@@ -288,7 +288,7 @@ create or replace function public.is_org_admin(target_org uuid)
 returns boolean
 language sql stable security definer
 set search_path = ''
-as $
+as $$
   select exists (
     select 1 from public.organisation_members m
     where m.organisation_id = target_org
@@ -296,7 +296,7 @@ as $
       and m.status = 'active'
       and m.role in ('owner','admin')
   );
-$;
+$$;
 
 -- First-organisation bootstrap: each authenticated user may create an organisation
 -- and become its owner in one transaction. No client-supplied user ID is trusted.
@@ -305,7 +305,7 @@ returns uuid
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   new_org_id uuid;
   current_user_id uuid := auth.uid();
@@ -331,7 +331,7 @@ begin
 
   return new_org_id;
 end;
-$;
+$$;
 
 revoke all on function public.is_active_org_member(uuid) from public;
 revoke all on function public.is_org_admin(uuid) from public;
