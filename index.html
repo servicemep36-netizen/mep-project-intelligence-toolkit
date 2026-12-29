@@ -489,7 +489,12 @@ function saveProject(){
   type:document.getElementById("pType").value,
   progress,status:document.getElementById("pStatus").value
  });
- saveData();closeModal("projectModal");
+ if(!saveData()){
+  data.projects.pop();
+  data.nextProjectId--;
+  return;
+ }
+ closeModal("projectModal");
  document.getElementById("pName").value="";
  document.getElementById("pLocation").value="";
  renderAll();
@@ -515,7 +520,12 @@ function saveIssue(){
   priority:document.getElementById("iPriority").value,
   status:document.getElementById("iStatus").value
  });
- saveData();closeModal("issueModal");
+ if(!saveData()){
+  data.issues.pop();
+  data.nextIssueId--;
+  return;
+ }
+ closeModal("issueModal");
  document.getElementById("iObservation").value="";
  document.getElementById("iContractor").value="";
  renderAll();
@@ -589,7 +599,14 @@ function restoreData(){
     throw new Error("Invalid backup structure");
    }
    if(!confirm("Replace current browser records with this backup?"))return;
-   data=restored;saveData();renderAll();
+   const previousData=data;
+   data=restored;
+   if(!saveData()){
+    data=previousData;
+    renderAll();
+    return;
+   }
+   renderAll();
    alert("Backup restored successfully.");
   }catch(e){alert("Could not restore this file. Check that it is a valid toolkit backup.");}
  };
