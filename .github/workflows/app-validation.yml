@@ -88,6 +88,8 @@ jobs:
           SQL
       - name: Apply migration to disposable PostgreSQL database
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612290001_phase1_foundation.sql
+      - name: Run RLS isolation and role-escalation tests
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/rls_isolation.sql
       - name: Verify schema, RLS, and onboarding functions
         run: |
           psql -v ON_ERROR_STOP=1 <<'SQL'
