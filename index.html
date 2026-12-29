@@ -1,0 +1,273 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MEP Project Intelligence | PMC Dashboard</title>
+<style>
+:root {
+  --navy:#14243a; --blue:#2463eb; --bg:#f3f6fb;
+  --text:#243247; --muted:#718096; --line:#e5eaf1;
+  --green:#15966b; --orange:#d97706; --red:#dc4545;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);
+font-family:Arial,Helvetica,sans-serif}
+header{background:var(--navy);color:white;padding:20px 4%;
+display:flex;justify-content:space-between;align-items:center;gap:15px}
+header h1{font-size:21px;margin:0 0 5px}
+header p{font-size:12px;color:#c4d0df;margin:0}
+.header-right{font-size:12px;text-align:right;color:#dbe5f1}
+.container{max-width:1400px;margin:auto;padding:25px 4%}
+.toolbar{display:flex;justify-content:space-between;align-items:center;
+gap:12px;flex-wrap:wrap;margin-bottom:20px}
+.toolbar h2{font-size:19px;margin:0}
+button,select,input{font:inherit}
+button{border:0;border-radius:7px;padding:10px 14px;
+background:var(--blue);color:white;cursor:pointer}
+button:hover{opacity:.88}
+.secondary{background:white;color:var(--text);border:1px solid var(--line)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.card{background:white;border:1px solid var(--line);border-radius:11px;
+padding:18px;box-shadow:0 2px 7px #182b4210}
+.kpi-label{font-size:12px;color:var(--muted)}
+.kpi-value{font-size:27px;font-weight:700;margin:10px 0 5px}
+.kpi-note{font-size:11px;color:var(--muted)}
+.section-title{font-size:16px;margin:27px 0 13px}
+.project-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.project-name{font-weight:700;font-size:14px;margin-bottom:7px}
+.project-meta{font-size:11px;color:var(--muted);margin-bottom:17px}
+.progress{height:8px;border-radius:10px;background:#edf1f6;overflow:hidden}
+.progress span{display:block;height:100%;background:var(--blue);border-radius:10px}
+.project-bottom{display:flex;justify-content:space-between;
+font-size:12px;margin-top:10px}
+.tag{display:inline-block;padding:5px 8px;border-radius:20px;
+font-size:10px;background:#e8f0ff;color:#2456bc}
+.tag.green{background:#e4f6ef;color:#087c56}
+.tag.orange{background:#fff2dc;color:#a45b00}
+.tag.red{background:#ffe9e9;color:#bb3434}
+.table-card{padding:0;overflow:hidden}
+.table-top{padding:15px;display:flex;justify-content:space-between;
+align-items:center;gap:10px;flex-wrap:wrap}
+input,select{border:1px solid var(--line);border-radius:7px;
+padding:9px 10px;background:white;color:var(--text)}
+table{width:100%;border-collapse:collapse;min-width:680px}
+th,td{text-align:left;padding:13px 15px;border-top:1px solid var(--line);
+font-size:12px}
+th{background:#f8fafd;color:var(--muted);font-weight:600}
+.table-wrap{overflow-x:auto}
+.status{font-weight:600}
+.status.open{color:var(--red)}
+.status.progressing{color:var(--orange)}
+.status.closed{color:var(--green)}
+.lower-grid{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+.activity{padding:12px 0;border-bottom:1px solid var(--line);
+font-size:12px;display:flex;justify-content:space-between;gap:10px}
+.activity:last-child{border:0}
+footer{text-align:center;color:var(--muted);font-size:11px;padding:25px}
+.modal{display:none;position:fixed;inset:0;background:#101c2c88;
+align-items:center;justify-content:center;padding:20px;z-index:10}
+.modal.show{display:flex}
+.modal-box{background:white;padding:22px;border-radius:12px;
+width:100%;max-width:430px}
+.modal-box h3{margin-top:0}
+.modal-box label{display:block;font-size:12px;margin:13px 0 5px}
+.modal-box input,.modal-box select{width:100%}
+.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+@media(max-width:850px){
+ .kpis{grid-template-columns:repeat(2,1fr)}
+ .project-grid{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:560px){
+ header{align-items:flex-start;flex-direction:column}
+ .header-right{text-align:left}
+ .kpis,.project-grid,.lower-grid{grid-template-columns:1fr}
+ .container{padding:18px 4%}
+}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>MEP Project Intelligence</h1>
+    <p>Project Management & PMC Control Dashboard</p>
+  </div>
+  <div class="header-right">
+    <strong>MEP PMC TOOLKIT</strong><br>
+    Demonstration Version | v1.0
+  </div>
+</header>
+
+<main class="container">
+  <div class="toolbar">
+    <div>
+      <h2>Portfolio Overview</h2>
+      <small style="color:#718096">Monitor projects, quality and delivery performance</small>
+    </div>
+    <button onclick="openModal()">+ Add Issue</button>
+  </div>
+
+  <section class="kpis">
+    <div class="card">
+      <div class="kpi-label">ACTIVE PROJECTS</div>
+      <div class="kpi-value" id="projectCount">3</div>
+      <div class="kpi-note">Projects in demonstration portfolio</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">AVERAGE PROGRESS</div>
+      <div class="kpi-value">68%</div>
+      <div class="kpi-note">Illustrative portfolio progress</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">OPEN TECHNICAL ISSUES</div>
+      <div class="kpi-value" id="issueCount">4</div>
+      <div class="kpi-note">Requires follow-up and closure</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">PENDING INSPECTIONS</div>
+      <div class="kpi-value">12</div>
+      <div class="kpi-note">Illustrative inspection backlog</div>
+    </div>
+  </section>
+
+  <h3 class="section-title">Active Projects</h3>
+  <section class="project-grid">
+    <div class="card">
+      <div class="project-name">Residential Redevelopment</div>
+      <div class="project-meta">Mumbai | MEP Consultancy</div>
+      <span class="tag green">Execution</span>
+      <div class="progress" style="margin-top:15px"><span style="width:72%"></span></div>
+      <div class="project-bottom"><span>Overall progress</span><b>72%</b></div>
+    </div>
+    <div class="card">
+      <div class="project-name">Premium Retail Fit-out</div>
+      <div class="project-meta">Mumbai | Retail Infrastructure</div>
+      <span class="tag orange">Handover</span>
+      <div class="progress" style="margin-top:15px"><span style="width:85%"></span></div>
+      <div class="project-bottom"><span>Overall progress</span><b>85%</b></div>
+    </div>
+    <div class="card">
+      <div class="project-name">Healthcare Infrastructure</div>
+      <div class="project-meta">India | Hospital MEP</div>
+      <span class="tag">Commissioning</span>
+      <div class="progress" style="margin-top:15px"><span style="width:47%"></span></div>
+      <div class="project-bottom"><span>Overall progress</span><b>47%</b></div>
+    </div>
+  </section>
+
+  <h3 class="section-title">MEP Technical Issue Register</h3>
+  <section class="card table-card">
+    <div class="table-top">
+      <b style="font-size:14px">Open Issues & Action Tracking</b>
+      <input id="search" placeholder="Search issue or contractor..." oninput="renderIssues()">
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>Reference</th><th>Discipline</th><th>Observation</th>
+          <th>Contractor</th><th>Priority</th><th>Status</th>
+        </tr></thead>
+        <tbody id="issueRows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <h3 class="section-title">Quality & Commissioning Snapshot</h3>
+  <section class="lower-grid">
+    <div class="card">
+      <b style="font-size:14px">Inspection Status</b>
+      <div class="activity"><span>Mechanical inspections</span><b>5 Pending</b></div>
+      <div class="activity"><span>Electrical inspections</span><b>3 Pending</b></div>
+      <div class="activity"><span>Plumbing inspections</span><b>2 Pending</b></div>
+      <div class="activity"><span>Fire & life safety</span><b>2 Pending</b></div>
+    </div>
+    <div class="card">
+      <b style="font-size:14px">Commissioning Readiness</b>
+      <div class="activity"><span>HVAC systems</span><span class="tag orange">In progress</span></div>
+      <div class="activity"><span>Electrical panels</span><span class="tag green">Ready</span></div>
+      <div class="activity"><span>Fire alarm system</span><span class="tag red">Pending</span></div>
+      <div class="activity"><span>Plumbing systems</span><span class="tag orange">In progress</span></div>
+    </div>
+  </section>
+
+  <footer>
+    MEP Project Intelligence Toolkit | Open-source project<br>
+    Demonstration data only. Replace with verified project records before operational use.
+  </footer>
+</main>
+
+<div class="modal" id="issueModal">
+  <div class="modal-box">
+    <h3>Add Technical Issue</h3>
+    <label>Discipline</label>
+    <select id="discipline">
+      <option>HVAC</option><option>Electrical</option>
+      <option>Plumbing</option><option>Fire Fighting</option>
+      <option>BMS / ELV</option><option>Vertical Transportation</option>
+    </select>
+    <label>Observation</label>
+    <input id="observation" placeholder="Enter technical observation">
+    <label>Contractor</label>
+    <input id="contractor" placeholder="Enter contractor name">
+    <label>Priority</label>
+    <select id="priority">
+      <option>High</option><option>Medium</option><option>Low</option>
+    </select>
+    <div class="modal-actions">
+      <button class="secondary" onclick="closeModal()">Cancel</button>
+      <button onclick="addIssue()">Save Issue</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let issues = [
+ {ref:"MEP-001",discipline:"HVAC",observation:"AHU commissioning report pending",contractor:"HVAC Contractor",priority:"High",status:"Open"},
+ {ref:"MEP-002",discipline:"Electrical",observation:"Panel testing documentation incomplete",contractor:"Electrical Contractor",priority:"High",status:"Open"},
+ {ref:"MEP-003",discipline:"Plumbing",observation:"Hydro test report pending",contractor:"Plumbing Contractor",priority:"Medium",status:"In Progress"},
+ {ref:"MEP-004",discipline:"Fire Fighting",observation:"Cause & effect matrix submission pending",contractor:"Fire Contractor",priority:"High",status:"Open"}
+];
+
+function renderIssues(){
+ const query=document.getElementById("search").value.toLowerCase();
+ const rows=issues.filter(i=>
+   Object.values(i).join(" ").toLowerCase().includes(query)
+ );
+ document.getElementById("issueRows").innerHTML=rows.map(i=>`
+ <tr>
+  <td><b>${i.ref}</b></td>
+  <td>${i.discipline}</td>
+  <td>${escapeHTML(i.observation)}</td>
+  <td>${escapeHTML(i.contractor)}</td>
+  <td><span class="tag ${i.priority==="High"?"red":i.priority==="Medium"?"orange":"green"}">${i.priority}</span></td>
+  <td><span class="status ${i.status==="Open"?"open":"progressing"}">${i.status}</span></td>
+ </tr>`).join("");
+ document.getElementById("issueCount").textContent=issues.length;
+}
+function escapeHTML(value){
+ return String(value).replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ }[c]));
+}
+function openModal(){document.getElementById("issueModal").classList.add("show")}
+function closeModal(){document.getElementById("issueModal").classList.remove("show")}
+function addIssue(){
+ const observation=document.getElementById("observation").value.trim();
+ const contractor=document.getElementById("contractor").value.trim();
+ if(!observation||!contractor){alert("Please enter both observation and contractor.");return}
+ issues.push({
+  ref:"MEP-"+String(issues.length+1).padStart(3,"0"),
+  discipline:document.getElementById("discipline").value,
+  observation,contractor,
+  priority:document.getElementById("priority").value,
+  status:"Open"
+ });
+ document.getElementById("observation").value="";
+ document.getElementById("contractor").value="";
+ closeModal();renderIssues();
+}
+renderIssues();
+</script>
+</body>
+</html>
