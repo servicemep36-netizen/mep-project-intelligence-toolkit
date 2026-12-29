@@ -195,9 +195,10 @@ header{align-items:flex-start;flex-direction:column}
    <div class="table-wrap">
     <table>
      <thead><tr>
-      <th>Reference</th><th>Project</th><th>Discipline</th>
-      <th>Observation</th><th>Contractor</th><th>Priority</th>
-      <th>Status</th><th>Action</th>
+      <th>Reference</th><th>Project</th><th>Wing</th><th>Floor</th><th>Discipline</th>
+      <th>Observation</th><th>Contractor</th><th>Responsible Person</th>
+      <th>Indent Date</th><th>Expected Delivery</th><th>Target Closure</th>
+      <th>Priority</th><th>Status</th><th>Action</th>
      </tr></thead>
      <tbody id="issueRows"></tbody>
     </table>
@@ -274,10 +275,22 @@ header{align-items:flex-start;flex-direction:column}
    <option>BMS / ELV</option><option>Vertical Transportation</option>
    <option>Other</option>
   </select>
+  <label>Wing</label>
+  <select id="iWing"><option value="">Select Wing</option><option>Wing A</option><option>Wing B</option><option>Wing C</option></select>
+  <label>Floor</label>
+  <select id="iFloor"><option value="">Select Floor</option><option>Basement</option><option>Ground Floor</option><option>1st Floor - Podium</option><option>2nd Floor - Residential</option><option>3rd Floor - Residential</option><option>4th Floor - Residential</option><option>5th Floor - Residential</option><option>6th Floor - Residential</option><option>7th Floor - Residential</option><option>8th Floor - Residential</option><option>9th Floor - Residential</option><option>10th Floor - Residential</option><option>11th Floor - Residential</option></select>
   <label>Technical Observation</label>
   <input id="iObservation" placeholder="Describe the observation">
   <label>Responsible Contractor</label>
   <input id="iContractor" placeholder="Contractor / Agency">
+  <label>Responsible Person</label>
+  <input id="iResponsiblePerson" placeholder="Name of responsible person">
+  <label>Material Indent Date</label>
+  <input id="iIndentDate" type="date">
+  <label>Expected Material Delivery Date</label>
+  <input id="iDeliveryDate" type="date">
+  <label>Target Closure Date</label>
+  <input id="iTargetDate" type="date">
   <label>Priority</label>
   <select id="iPriority">
    <option>High</option><option>Medium</option><option>Low</option>
@@ -417,17 +430,23 @@ function renderProjects(){
 function renderIssues(){
  const q=(document.getElementById("issueSearch")?.value||"").toLowerCase();
  const filtered=data.issues.filter(i=>
-  [i.id,projectName(i.projectId),i.discipline,i.observation,
-   i.contractor,i.priority,i.status].join(" ").toLowerCase().includes(q)
+  [i.id,projectName(i.projectId),i.wing,i.floor,i.discipline,i.observation,
+   i.contractor,i.responsiblePerson,i.indentDate,i.deliveryDate,i.targetDate,i.priority,i.status].join(" ").toLowerCase().includes(q)
  );
  document.getElementById("issueRows").innerHTML=
  filtered.map(i=>`
  <tr>
  <td><b>MEP-${String(i.id).padStart(3,"0")}</b></td>
  <td>${escapeHTML(projectName(i.projectId))}</td>
+ <td>${escapeHTML(i.wing||"—")}</td>
+ <td>${escapeHTML(i.floor||"—")}</td>
  <td>${escapeHTML(i.discipline)}</td>
  <td>${escapeHTML(i.observation)}</td>
  <td>${escapeHTML(i.contractor)}</td>
+ <td>${escapeHTML(i.responsiblePerson||"—")}</td>
+ <td>${escapeHTML(i.indentDate||"—")}</td>
+ <td>${escapeHTML(i.deliveryDate||"—")}</td>
+ <td>${escapeHTML(i.targetDate||"—")}</td>
  <td>${statusTag(i.priority)}</td>
  <td>${statusTag(i.status)}</td>
  <td><div class="actions">
@@ -435,7 +454,7 @@ function renderIssues(){
  <button class="danger" onclick="deleteIssue(${i.id})">Delete</button>
  </div></td>
  </tr>`).join("")||
- '<tr><td colspan="8" class="empty">No matching issues.</td></tr>';
+ '<tr><td colspan="14" class="empty">No matching issues.</td></tr>';
 }
 
 function renderAll(){
@@ -485,8 +504,14 @@ function saveIssue(){
  data.issues.push({
   id:data.nextIssueId++,
   projectId:Number(document.getElementById("iProject").value),
+  wing:document.getElementById("iWing").value,
+  floor:document.getElementById("iFloor").value,
   discipline:document.getElementById("iDiscipline").value,
   observation,contractor,
+  responsiblePerson:document.getElementById("iResponsiblePerson").value.trim(),
+  indentDate:document.getElementById("iIndentDate").value,
+  deliveryDate:document.getElementById("iDeliveryDate").value,
+  targetDate:document.getElementById("iTargetDate").value,
   priority:document.getElementById("iPriority").value,
   status:document.getElementById("iStatus").value
  });
@@ -538,10 +563,10 @@ function exportProjects(){
 }
 function exportIssues(){
  csvDownload("MEP_Technical_Issue_Register.csv",[
- ["Reference","Project","Discipline","Observation","Contractor","Priority","Status"],
+ ["Reference","Project","Wing","Floor","Discipline","Observation","Contractor","Responsible Person","Indent Date","Expected Delivery Date","Target Closure Date","Priority","Status"],
  ...data.issues.map(i=>[
- "MEP-"+String(i.id).padStart(3,"0"),projectName(i.projectId),
- i.discipline,i.observation,i.contractor,i.priority,i.status
+ "MEP-"+String(i.id).padStart(3,"0"),projectName(i.projectId),i.wing||"",i.floor||"",
+ i.discipline,i.observation,i.contractor,i.responsiblePerson||"",i.indentDate||"",i.deliveryDate||"",i.targetDate||"",i.priority,i.status
  ])
  ]);
 }
