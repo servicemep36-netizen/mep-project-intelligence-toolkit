@@ -333,16 +333,70 @@ begin
 end;
 $$;
 
+-- Project creation: only organisation owners/admins can create a project.
+-- The creator is added as project_admin in the same transaction.
+create or replace function public.create_my_project(
+  target_org uuid,
+  project_code_input text,
+  project_name_input text,
+  project_type_input text default null,
+  location_input text default null
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  new_project_id uuid;
+  current_user_id uuid := auth.uid();
+begin
+  if current_user_id is null then
+    raise exception 'Authentication required';
+  end if;
+
+  if not public.is_org_admin(target_org) then
+    raise exception 'Organisation owner or admin permission required';
+  end if;
+
+  if project_code_input is null or length(trim(project_code_input)) = 0 or length(trim(project_code_input)) > 40 then
+    raise exception 'Project code must be between 1 and 40 characters';
+  end if;
+
+  if project_name_input is null or length(trim(project_name_input)) = 0 or length(trim(project_name_input)) > 160 then
+    raise exception 'Project name must be between 1 and 160 characters';
+  end if;
+
+  insert into public.projects (
+    organisation_id, project_code, name, project_type, location, created_by
+  )
+  values (
+    target_org, trim(project_code_input), trim(project_name_input),
+    nullif(trim(project_type_input), ''), nullif(trim(location_input), ''), current_user_id
+  )
+  returning id into new_project_id;
+
+  insert into public.project_members (
+    organisation_id, project_id, user_id, role, status
+  )
+  values (target_org, new_project_id, current_user_id, 'project_admin', 'active');
+
+  return new_project_id;
+end;
+$;
+
 revoke all on function public.is_active_org_member(uuid) from public;
 revoke all on function public.is_org_admin(uuid) from public;
 revoke all on function public.has_active_project_access(uuid, uuid) from public;
 revoke all on function public.can_manage_project(uuid, uuid) from public;
 revoke all on function public.create_my_organisation(text) from public;
+revoke all on function public.create_my_project(uuid, text, text, text, text) from public;
 grant execute on function public.is_active_org_member(uuid) to authenticated;
 grant execute on function public.is_org_admin(uuid) to authenticated;
 grant execute on function public.has_active_project_access(uuid, uuid) to authenticated;
 grant execute on function public.can_manage_project(uuid, uuid) to authenticated;
 grant execute on function public.create_my_organisation(text) to authenticated;
+grant execute on function public.create_my_project(uuid, text, text, text, text) to authenticated;
 
 -- ---------- RLS ----------
 alter table public.organisations enable row level security;
@@ -376,7 +430,7 @@ create policy "project members read project" on public.projects
 for select to authenticated using (public.has_active_project_access(id, organisation_id));
 create policy "org members create projects" on public.projects
 for insert to authenticated with check (
-  public.is_active_org_member(organisation_id)
+  public.is_org_admin(organisation_id)
   and created_by = (select auth.uid())
 );
 create policy "project managers update project" on public.projects
