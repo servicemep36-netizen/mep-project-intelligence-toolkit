@@ -28,7 +28,11 @@ Apply the migration only to a new, empty development project. Do not apply it to
 4. Review `migrations/202612290001_phase1_foundation.sql`.
 5. Run it only after confirming the project is new and empty.
 6. Verify the tables, indexes, functions and RLS policies.
-7. Do not add a service-role key to the browser application.
+7. Sign in through the application, then call the authenticated RPC
+   `create_my_organisation('MEP Project Intelligence')` once to create the
+   first organisation and assign the signed-in user as its owner. The function
+   derives the owner from `auth.uid()`; never pass a user ID from the browser.
+8. Do not add a service-role key to the browser application.
 
 ## Local app connection
 1. Copy `app/.env.example` to `app/.env.local`.
@@ -38,7 +42,8 @@ Apply the migration only to a new, empty development project. Do not apply it to
 
 ## Still required before production
 - Automated cross-project and cross-organisation security tests
-- Invitation and first-organisation-owner provisioning workflow
+- Invitation workflow (first-organisation owner bootstrap is provided by the
+  `create_my_organisation(text)` authenticated RPC and still needs integration/UI testing)
 - Storage bucket and project-scoped file policies
 - Server-side audit event writer
 - Role-specific permissions beyond the initial manager/member baseline
