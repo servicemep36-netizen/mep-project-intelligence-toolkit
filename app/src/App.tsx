@@ -40,6 +40,15 @@ export default function App() {
       : 'Signed in successfully.'));
   }
 
+  async function handleSignUp() {
+    if (!supabase) return;
+    setBusy(true);
+    setMessage('');
+    const { error } = await supabase.auth.signUp({ email, password });
+    setBusy(false);
+    setMessage(error?.message ?? 'Account request submitted. Check your email if verification is enabled.');
+  }
+
   async function handleSignOut() {
     if (!supabase) return;
     const { error } = await supabase.auth.signOut();
@@ -84,10 +93,7 @@ export default function App() {
               <label>Password<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} required minLength={8} autoComplete="current-password" /></label>
               <div className="auth-actions">
                 <button className="primary-button" disabled={busy}>Sign in</button>
-                <button className="secondary-button" type="button" disabled={busy} onClick={(event) => {
-                  const form = event.currentTarget.form;
-                  if (form) handleAuth({ preventDefault: () => {}, currentTarget: form } as FormEvent<HTMLFormElement>, 'signup');
-                }}>Create account</button>
+                <button className="secondary-button" type="button" disabled={busy} onClick={handleSignUp}>Create account</button>
               </div>
             </form>
           ) : (
