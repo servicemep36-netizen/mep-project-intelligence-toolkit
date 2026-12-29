@@ -32,7 +32,11 @@ Apply the migration only to a new, empty development project. Do not apply it to
    `create_my_organisation('MEP Project Intelligence')` once to create the
    first organisation and assign the signed-in user as its owner. The function
    derives the owner from `auth.uid()`; never pass a user ID from the browser.
-8. Do not add a service-role key to the browser application.
+8. Create projects through the authenticated RPC
+   `create_my_project(org_id, project_code, project_name, project_type, location)`.
+   It checks organisation-admin rights and adds the creator as project admin in
+   the same transaction. Do not create project rows directly from the client.
+9. Do not add a service-role key to the browser application.
 
 ## Local app connection
 1. Copy `app/.env.example` to `app/.env.local`.
@@ -42,8 +46,8 @@ Apply the migration only to a new, empty development project. Do not apply it to
 
 ## Still required before production
 - Automated cross-project and cross-organisation security tests
-- Invitation workflow (first-organisation owner bootstrap is provided by the
-  `create_my_organisation(text)` authenticated RPC and still needs integration/UI testing)
+- Invitation workflow (organisation and project bootstrap RPCs are implemented
+  but still need integration/UI testing)
 - Storage bucket and project-scoped file policies
 - Server-side audit event writer
 - Role-specific permissions beyond the initial manager/member baseline
