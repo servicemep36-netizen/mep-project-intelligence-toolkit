@@ -346,7 +346,7 @@ returns uuid
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   new_project_id uuid;
   current_user_id uuid := auth.uid();
@@ -383,7 +383,7 @@ begin
 
   return new_project_id;
 end;
-$;
+$$;
 
 revoke all on function public.is_active_org_member(uuid) from public;
 revoke all on function public.is_org_admin(uuid) from public;
