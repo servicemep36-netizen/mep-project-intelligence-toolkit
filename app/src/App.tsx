@@ -1,9 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase, supabaseConfigured } from './lib/supabase';
 
 type Organisation = { id: string; name: string };
+type Project = {
+  id: string;
+  project_code: string;
+  name: string;
+  project_type: string | null;
+  location: string | null;
+};
 
 const foundations = [
   { number: '01', title: 'Project MEP Workspace', detail: 'One isolated engineering workspace for each project.' },
@@ -18,9 +25,21 @@ export default function App() {
   const [password, setPassword] = useState('');
   const [organisationName, setOrganisationName] = useState('MEP Project Intelligence');
   const [organisations, setOrganisations] = useState<Organisation[]>([]);
+  const [selectedOrganisationId, setSelectedOrganisationId] = useState('');
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [projectCode, setProjectCode] = useState('');
+  const [projectName, setProjectName] = useState('');
+  const [projectType, setProjectType] = useState('Residential');
+  const [projectLocation, setProjectLocation] = useState('');
   const [busy, setBusy] = useState(false);
   const [loadingOrganisations, setLoadingOrganisations] = useState(false);
+  const [loadingProjects, setLoadingProjects] = useState(false);
   const [message, setMessage] = useState('');
+
+  const selectedOrganisation = useMemo(
+    () => organisations.find((org) => org.id === selectedOrganisationId) ?? null,
+    [organisations, selectedOrganisationId],
+  );
 
   useEffect(() => {
     if (!supabase) return;
@@ -31,6 +50,8 @@ export default function App() {
     const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession);
       setOrganisations([]);
+      setProjects([]);
+      setSelectedOrganisationId('');
     });
     return () => {
       active = false;
@@ -41,6 +62,8 @@ export default function App() {
   useEffect(() => {
     if (!supabase || !session) {
       setOrganisations([]);
+      setProjects([]);
+      setSelectedOrganisationId('');
       return;
     }
     let active = true;
@@ -60,11 +83,36 @@ export default function App() {
             return org ? [{ id: org.id, name: org.name }] : [];
           });
           setOrganisations(rows);
+          setSelectedOrganisationId((current) => current || rows[0]?.id || '');
         }
         setLoadingOrganisations(false);
       });
     return () => { active = false; };
   }, [session]);
+
+  useEffect(() => {
+    if (!supabase || !selectedOrganisationId) {
+      setProjects([]);
+      return;
+    }
+    let active = true;
+    setLoadingProjects(true);
+    supabase
+      .from('projects')
+      .select('id, project_code, name, project_type, location')
+      .eq('organisation_id', selectedOrganisationId)
+      .order('created_at', { ascending: false })
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) {
+          setMessage('Could not load projects: ' + error.message);
+        } else {
+          setProjects((data ?? []) as Project[]);
+        }
+        setLoadingProjects(false);
+      });
+    return () => { active = false; };
+  }, [selectedOrganisationId]);
 
   async function handleAuth(event: FormEvent<HTMLFormElement>, mode: 'signin' | 'signup') {
     event.preventDefault();
@@ -81,28 +129,59 @@ export default function App() {
   }
 
   async function handleCreateOrganisation() {
-    if (!supabase) return;
+    if (!supabase || !organisationName.trim()) return;
     setBusy(true);
     setMessage('');
-    const { error } = await supabase.rpc('create_my_organisation', {
-      org_name: organisationName,
-    });
+    const { error } = await supabase.rpc('create_my_organisation', { org_name: organisationName.trim() });
     if (error) {
       setMessage('Organisation setup could not be completed: ' + error.message);
     } else {
       setMessage('Your organisation has been created. You are its owner.');
-      const { data: refreshed, error: refreshError } = await supabase
+      const { data, error: refreshError } = await supabase
         .from('organisation_members')
         .select('organisation_id, organisations(id, name)')
         .eq('user_id', session?.user.id ?? '')
         .eq('status', 'active');
-      if (!refreshError) {
-        const rows = (refreshed ?? []).flatMap((row: any) => {
+      if (refreshError) {
+        setMessage('Organisation created, but the list could not refresh: ' + refreshError.message);
+      } else {
+        const rows = (data ?? []).flatMap((row: any) => {
           const org = Array.isArray(row.organisations) ? row.organisations[0] : row.organisations;
           return org ? [{ id: org.id, name: org.name }] : [];
         });
         setOrganisations(rows);
+        setSelectedOrganisationId(rows[0]?.id ?? '');
       }
+    }
+    setBusy(false);
+  }
+
+  async function handleCreateProject(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!supabase || !selectedOrganisationId) return;
+    setBusy(true);
+    setMessage('');
+    const { data, error } = await supabase.rpc('create_my_project', {
+      target_org: selectedOrganisationId,
+      project_code_input: projectCode.trim(),
+      project_name_input: projectName.trim(),
+      project_type_input: projectType,
+      location_input: projectLocation.trim(),
+    });
+    if (error) {
+      setMessage('Project could not be created: ' + error.message);
+    } else {
+      setMessage('Project created successfully. Your account has Project Admin access.');
+      setProjectCode('');
+      setProjectName('');
+      setProjectLocation('');
+      const { data: refreshed, error: refreshError } = await supabase
+        .from('projects')
+        .select('id, project_code, name, project_type, location')
+        .eq('organisation_id', selectedOrganisationId)
+        .order('created_at', { ascending: false });
+      if (!refreshError) setProjects((refreshed ?? []) as Project[]);
+      if (data) setMessage('Project created successfully. Project ID: ' + data);
     }
     setBusy(false);
   }
@@ -144,10 +223,38 @@ export default function App() {
             <>
               <p className="auth-copy">Signed in as {session.user.email}.</p>
               {loadingOrganisations ? <p className="auth-copy">Checking organisation access…</p> : organisations.length > 0 ? (
-                <div className="organisation-list">
-                  <strong>Your organisations</strong>
-                  {organisations.map((org) => <div className="organisation-item" key={org.id}>{org.name}<span>Owner/member access</span></div>)}
-                  <p className="auth-copy">The next stage is project creation and project-specific membership.</p>
+                <div className="onboarding-form">
+                  <label>Active organisation
+                    <select value={selectedOrganisationId} onChange={(event) => setSelectedOrganisationId(event.target.value)}>
+                      {organisations.map((org) => <option key={org.id} value={org.id}>{org.name}</option>)}
+                    </select>
+                  </label>
+                  {selectedOrganisation && <p className="auth-copy">Workspace: {selectedOrganisation.name}</p>}
+                  <div className="project-section">
+                    <h3>Projects in this organisation</h3>
+                    {loadingProjects ? <p className="auth-copy">Loading projects…</p> : projects.length ? (
+                      <div className="organisation-list">
+                        {projects.map((project) => (
+                          <div className="organisation-item" key={project.id}>
+                            <strong>{project.project_code} · {project.name}</strong>
+                            <span>{[project.project_type, project.location].filter(Boolean).join(' · ') || 'MEP project'}</span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : <p className="auth-copy">No projects created yet in this organisation.</p>}
+                    <form className="onboarding-form" onSubmit={handleCreateProject}>
+                      <h3>Create your first MEP project</h3>
+                      <label>Project code<input value={projectCode} onChange={(event) => setProjectCode(event.target.value)} maxLength={40} placeholder="e.g. MEP-001" required /></label>
+                      <label>Project name<input value={projectName} onChange={(event) => setProjectName(event.target.value)} maxLength={160} placeholder="e.g. Residential Redevelopment" required /></label>
+                      <label>Project type
+                        <select value={projectType} onChange={(event) => setProjectType(event.target.value)}>
+                          <option>Residential</option><option>Commercial</option><option>Healthcare</option><option>Data Centre</option><option>Hospitality</option><option>Infrastructure</option><option>Industrial</option><option>Retail / Fit-out</option><option>Other</option>
+                        </select>
+                      </label>
+                      <label>Location<input value={projectLocation} onChange={(event) => setProjectLocation(event.target.value)} maxLength={160} placeholder="City, state" /></label>
+                      <button className="primary-button" disabled={busy || !projectCode.trim() || !projectName.trim()}>Create MEP project</button>
+                    </form>
+                  </div>
                 </div>
               ) : (
                 <div className="onboarding-form">
@@ -164,27 +271,25 @@ export default function App() {
               <label>Password<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} required minLength={8} autoComplete="current-password" /></label>
               <div className="auth-actions">
                 <button className="primary-button" disabled={busy}>Sign in</button>
-                <button className="secondary-button" type="button" disabled={busy} onClick={(event) => {
-                  event.preventDefault();
-                  if (supabase) {
-                    setBusy(true);
-                    setMessage('');
-                    supabase.auth.signUp({ email, password }).then(({ error }) => {
-                      setBusy(false);
-                      setMessage(error?.message ?? 'Account request submitted. Check your email if verification is enabled.');
-                    });
-                  }
+                <button className="secondary-button" type="button" disabled={busy} onClick={() => {
+                  if (!supabase) return;
+                  setBusy(true);
+                  setMessage('');
+                  supabase.auth.signUp({ email, password }).then(({ error }) => {
+                    setBusy(false);
+                    setMessage(error?.message ?? 'Account request submitted. Check your email if verification is enabled.');
+                  });
                 }}>Create account</button>
               </div>
             </form>
           ) : (
-            <p className="auth-copy">The application is ready for Supabase Auth. Add the project URL and public anon/publishable key to a local .env.local file to activate sign-in. Do not add database passwords or service-role keys.</p>
+            <p className="auth-copy">The application is ready for Supabase Auth. Add the project URL and public anon/publishable key to the deployment environment to activate sign-in. Never add database passwords or service-role keys.</p>
           )}
           {message && <p className="auth-message" role="status">{message}</p>}
         </div>
         <div className="secure-note">
           <strong>Security boundary</strong>
-          <p>Only the public anon/publishable key belongs in browser configuration. Organisation ownership is created by an authenticated database function; never expose service-role keys or private AI keys.</p>
+          <p>Only the public anon/publishable key belongs in browser configuration. Organisation and project ownership are created by authenticated database functions; never expose service-role keys or private AI keys.</p>
         </div>
       </section>
 
