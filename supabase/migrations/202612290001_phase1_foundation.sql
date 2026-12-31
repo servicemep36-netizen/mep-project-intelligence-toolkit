@@ -430,13 +430,12 @@ for select to authenticated using (
     join public.project_members viewer_member
       on viewer_member.project_id = target_member.project_id
      and viewer_member.organisation_id = target_member.organisation_id
-    where target_member.user_id = profiles.user_id
-      and target_member.status = 'active'
     join public.organisation_members target_org_member
       on target_org_member.organisation_id = target_member.organisation_id
      and target_org_member.user_id = target_member.user_id
      and target_org_member.status = 'active'
     where target_member.user_id = profiles.user_id
+      and target_member.status = 'active'
       and viewer_member.user_id = (select auth.uid())
       and viewer_member.status = 'active'
       and public.is_active_org_member(viewer_member.organisation_id)
