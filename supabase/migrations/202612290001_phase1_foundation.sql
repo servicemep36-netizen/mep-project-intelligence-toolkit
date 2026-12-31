@@ -400,6 +400,24 @@ grant execute on function public.can_manage_project(uuid, uuid) to authenticated
 grant execute on function public.create_my_organisation(text) to authenticated;
 grant execute on function public.create_my_project(uuid, text, text, text, text) to authenticated;
 
+-- Prevent records from being reassigned across project or organisation boundaries.
+-- RLS controls who can access a row; this trigger preserves the row's original tenant scope.
+create or replace function public.prevent_project_scope_change()
+returns trigger
+language plpgsql
+set search_path = ''
+as $
+begin
+  if (to_jsonb(new) -> 'organisation_id') is distinct from (to_jsonb(old) -> 'organisation_id')
+     or (to_jsonb(new) -> 'project_id') is distinct from (to_jsonb(old) -> 'project_id') then
+    raise exception 'Project and organisation ownership cannot be changed after record creation';
+  end if;
+  return new;
+end;
+$;
+
+revoke all on function public.prevent_project_scope_change() from public;
+
 -- ---------- RLS ----------
 alter table public.organisations enable row level security;
 alter table public.profiles enable row level security;
@@ -587,6 +605,17 @@ begin
     execute format('create trigger set_updated_at before update on public.%I for each row execute function public.set_updated_at()', t);
   end loop;
 end $$;
+
+-- Project and organisation identity is immutable on project-scoped records.
+do $
+declare t text;
+begin
+  foreach t in array array['projects','project_members','project_disciplines','systems','equipment','documents','technical_issues','interface_register','audit_logs']
+  loop
+    execute format('drop trigger if exists prevent_project_scope_change on public.%I', t);
+    execute format('create trigger prevent_project_scope_change before update on public.%I for each row execute function public.prevent_project_scope_change()', t);
+  end loop;
+end $;
 
 -- ---------- Standard MEP discipline catalog ----------
 insert into public.discipline_catalog (code, name, description, display_order)
