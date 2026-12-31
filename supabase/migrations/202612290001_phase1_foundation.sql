@@ -432,8 +432,14 @@ for select to authenticated using (
      and viewer_member.organisation_id = target_member.organisation_id
     where target_member.user_id = profiles.user_id
       and target_member.status = 'active'
+    join public.organisation_members target_org_member
+      on target_org_member.organisation_id = target_member.organisation_id
+     and target_org_member.user_id = target_member.user_id
+     and target_org_member.status = 'active'
+    where target_member.user_id = profiles.user_id
       and viewer_member.user_id = (select auth.uid())
       and viewer_member.status = 'active'
+      and public.is_active_org_member(viewer_member.organisation_id)
   )
 );
 create policy "users create own profile" on public.profiles
@@ -454,6 +460,10 @@ with check (public.can_manage_project(id, organisation_id));
 
 create policy "project members read project membership" on public.project_members
 for select to authenticated using (public.has_active_project_access(project_id, organisation_id));
+-- Organisation owners/admins can inspect memberships across their organisation,
+-- including projects they are not individually assigned to.
+create policy "organisation admins read project memberships" on public.project_members
+for select to authenticated using (public.is_org_admin(organisation_id));
 
 -- Organisation owners/admins may manage all project memberships.
 create policy "organisation admins manage project memberships" on public.project_members
