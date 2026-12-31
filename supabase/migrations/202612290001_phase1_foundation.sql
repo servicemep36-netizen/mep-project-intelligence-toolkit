@@ -420,6 +420,22 @@ for select to authenticated using (public.is_active_org_member(id));
 
 create policy "users read own profile" on public.profiles
 for select to authenticated using (user_id = (select auth.uid()));
+-- Project teammates may see one another's display names, but unrelated users
+-- and users in other projects remain private.
+create policy "project teammates read profiles" on public.profiles
+for select to authenticated using (
+  exists (
+    select 1
+    from public.project_members target_member
+    join public.project_members viewer_member
+      on viewer_member.project_id = target_member.project_id
+     and viewer_member.organisation_id = target_member.organisation_id
+    where target_member.user_id = profiles.user_id
+      and target_member.status = 'active'
+      and viewer_member.user_id = (select auth.uid())
+      and viewer_member.status = 'active'
+  )
+);
 create policy "users create own profile" on public.profiles
 for insert to authenticated with check (user_id = (select auth.uid()));
 create policy "users update own profile" on public.profiles
