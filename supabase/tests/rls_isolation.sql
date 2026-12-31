@@ -157,7 +157,9 @@ select
  'open','medium','10000000-0000-0000-0000-000000000002';
 
 -- Contractor cannot change interface status or priority.
-do $$
+set role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',false);
+do $
 declare n integer;
 begin
   update public.interface_register set status='closed', priority='critical'
