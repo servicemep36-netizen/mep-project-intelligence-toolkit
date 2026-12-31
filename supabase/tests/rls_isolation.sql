@@ -18,6 +18,12 @@ insert into public.organisations(id,name) values
  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','Org A'),
  ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','Org B');
 
+insert into public.profiles(user_id,display_name) values
+ ('10000000-0000-0000-0000-000000000001','Org A Owner'),
+ ('10000000-0000-0000-0000-000000000002','MEP Manager'),
+ ('10000000-0000-0000-0000-000000000003','Contractor'),
+ ('20000000-0000-0000-0000-000000000001','Org B Owner');
+
 insert into public.organisation_members(organisation_id,user_id,role,status) values
  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','10000000-0000-0000-0000-000000000001','owner','active'),
  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','10000000-0000-0000-0000-000000000002','member','active'),
@@ -56,6 +62,19 @@ begin
     raise exception 'Cross-organisation project data leaked';
   end if;
 end $$;
+
+-- Project teammates can read each other's display names, but not unrelated profiles.
+do $
+declare n integer;
+begin
+  select count(*) into n from public.profiles;
+  if n <> 3 then
+    raise exception 'Project manager expected 3 visible Org A teammate profiles, got %', n;
+  end if;
+  if exists (select 1 from public.profiles where user_id='20000000-0000-0000-0000-000000000001') then
+    raise exception 'Cross-organisation profile data leaked';
+  end if;
+end $;
 
 -- Manager cannot grant project_admin, even to another user.
 do $$
