@@ -170,6 +170,55 @@ begin
   end if;
 end $$;
 
+-- Contractors and other project members may create only open, non-critical records.
+-- A manager can subsequently review and raise priority through the manager update policy.
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',false);
+do $
+begin
+  begin
+    insert into public.technical_issues(
+      organisation_id, project_id, reference_code, observation, priority, status, created_by
+    ) values (
+      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+      'aaaaaaaa-0000-0000-0000-000000000001',
+      'A-ISSUE-ESCALATE','Attempted critical closed issue','critical','closed',
+      '10000000-0000-0000-0000-000000000003'
+    );
+    raise exception 'SECURITY TEST FAILED: contractor created critical closed issue';
+  exception when insufficient_privilege then
+    null;
+  end;
+  insert into public.technical_issues(
+    organisation_id, project_id, reference_code, observation, priority, status, created_by
+  ) values (
+    'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+    'aaaaaaaa-0000-0000-0000-000000000001',
+    'A-ISSUE-VALID','Normal contractor issue','medium','open',
+    '10000000-0000-0000-0000-000000000003'
+  );
+end $;
+
+-- Contractors cannot create an interface already marked critical or closed.
+do $
+begin
+  begin
+    insert into public.interface_register(
+      organisation_id, project_id, reference_code, title,
+      source_discipline_id, target_discipline_id, status, priority, created_by
+    )
+    select
+      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+      'aaaaaaaa-0000-0000-0000-000000000001',
+      'A-IF-ESCALATE','Attempted critical closed interface',
+      (select id from public.discipline_catalog where code='HVAC'),
+      (select id from public.discipline_catalog where code='ELECTRICAL'),
+      'closed','critical','10000000-0000-0000-0000-000000000003';
+    raise exception 'SECURITY TEST FAILED: contractor created critical closed interface';
+  exception when insufficient_privilege then
+    null;
+  end;
+end $;
+
 -- Public/anonymous callers must not execute privileged bootstrap or access helpers.
 reset role;
 do $$
