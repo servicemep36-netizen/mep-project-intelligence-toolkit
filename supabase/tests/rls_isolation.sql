@@ -64,7 +64,7 @@ begin
 end $$;
 
 -- Project teammates can read each other's display names, but not unrelated profiles.
-do $
+do $$
 declare n integer;
 begin
   select count(*) into n from public.profiles;
@@ -74,7 +74,7 @@ begin
   if exists (select 1 from public.profiles where user_id='20000000-0000-0000-0000-000000000001') then
     raise exception 'Cross-organisation profile data leaked';
   end if;
-end $;
+end $$;
 
 -- Manager cannot grant project_admin, even to another user.
 do $$
