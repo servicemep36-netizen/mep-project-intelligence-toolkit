@@ -514,6 +514,8 @@ create policy "project members create technical issues" on public.technical_issu
 for insert to authenticated with check (
   public.has_active_project_access(project_id, organisation_id)
   and created_by = (select auth.uid())
+  and status = 'open'
+  and priority in ('low','medium','high')
 );
 create policy "project managers update technical issues" on public.technical_issues
 for update to authenticated using (public.can_manage_project(project_id, organisation_id))
@@ -525,6 +527,8 @@ create policy "project members create interfaces" on public.interface_register
 for insert to authenticated with check (
   public.has_active_project_access(project_id, organisation_id)
   and created_by = (select auth.uid())
+  and status = 'open'
+  and priority in ('low','medium','high')
 );
 create policy "project managers update interfaces" on public.interface_register
 for update to authenticated using (public.can_manage_project(project_id, organisation_id))
