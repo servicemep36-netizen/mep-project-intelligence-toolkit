@@ -142,3 +142,46 @@ begin
 end $$;
 
 reset role;
+
+-- Interface register fixture and contractor update denial.
+insert into public.interface_register(
+ organisation_id, project_id, reference_code, title,
+ source_discipline_id, target_discipline_id, status, priority, created_by
+)
+select
+ 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+ 'aaaaaaaa-0000-0000-0000-000000000001',
+ 'A-IF-001','Test HVAC/electrical interface',
+ (select id from public.discipline_catalog where code='HVAC'),
+ (select id from public.discipline_catalog where code='ELECTRICAL'),
+ 'open','medium','10000000-0000-0000-0000-000000000002';
+
+-- Contractor cannot change interface status or priority.
+do $$
+declare n integer;
+begin
+  update public.interface_register set status='closed', priority='critical'
+  where reference_code='A-IF-001';
+  get diagnostics n = row_count;
+  if n <> 0 then
+    raise exception 'SECURITY TEST FAILED: contractor updated interface status/priority';
+  end if;
+end $$;
+
+-- Public/anonymous callers must not execute privileged bootstrap or access helpers.
+reset role;
+do $$
+begin
+  if has_function_privilege('anon', 'public.create_my_organisation(text)', 'EXECUTE') then
+    raise exception 'SECURITY TEST FAILED: anon can execute create_my_organisation';
+  end if;
+  if has_function_privilege('anon', 'public.create_my_project(uuid,text,text,text,text)', 'EXECUTE') then
+    raise exception 'SECURITY TEST FAILED: anon can execute create_my_project';
+  end if;
+  if has_function_privilege('anon', 'public.is_active_org_member(uuid)', 'EXECUTE') then
+    raise exception 'SECURITY TEST FAILED: anon can execute membership helper';
+  end if;
+  if not has_function_privilege('authenticated', 'public.create_my_organisation(text)', 'EXECUTE') then
+    raise exception 'Authenticated role cannot execute organisation bootstrap';
+  end if;
+end $$;
