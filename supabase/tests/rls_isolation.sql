@@ -34,6 +34,15 @@ insert into public.project_members(organisation_id,project_id,user_id,role,statu
  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','aaaaaaaa-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000003','contractor','active'),
  ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','bbbbbbbb-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','project_admin','active');
 
+insert into public.technical_issues(
+ organisation_id, project_id, reference_code, observation, priority, status, created_by
+) values (
+ 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+ 'aaaaaaaa-0000-0000-0000-000000000001',
+ 'A-ISSUE-001','Test issue for role-based update check','medium','open',
+ '10000000-0000-0000-0000-000000000002'
+);
+
 -- A project manager sees Project A, never Project B.
 set role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
@@ -83,6 +92,19 @@ begin
   get diagnostics n = row_count;
   if n <> 0 then raise exception 'SECURITY TEST FAILED: manager changed own role'; end if;
 end $$;
+
+-- A contractor can read project issues but cannot change priority or close them.
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',false);
+do $
+declare n integer;
+begin
+  update public.technical_issues set status='closed', priority='critical'
+  where reference_code='A-ISSUE-001';
+  get diagnostics n = row_count;
+  if n <> 0 then
+    raise exception 'SECURITY TEST FAILED: contractor updated issue status/priority';
+  end if;
+end $;
 
 -- Contractor cannot see another organisation's project or create a project.
 select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',false);
