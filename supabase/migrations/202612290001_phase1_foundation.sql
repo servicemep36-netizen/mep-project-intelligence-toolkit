@@ -8,7 +8,8 @@ create extension if not exists pgcrypto;
 create or replace function public.set_updated_at()
 returns trigger
 language plpgsql
-as $$
+set search_path = ''
+as $
 begin
   new.updated_at = now();
   return new;
@@ -385,6 +386,7 @@ begin
 end;
 $$;
 
+revoke all on function public.set_updated_at() from public;
 revoke all on function public.is_active_org_member(uuid) from public;
 revoke all on function public.is_org_admin(uuid) from public;
 revoke all on function public.has_active_project_access(uuid, uuid) from public;
@@ -513,9 +515,9 @@ for insert to authenticated with check (
   public.has_active_project_access(project_id, organisation_id)
   and created_by = (select auth.uid())
 );
-create policy "project members update technical issues" on public.technical_issues
-for update to authenticated using (public.has_active_project_access(project_id, organisation_id))
-with check (public.has_active_project_access(project_id, organisation_id));
+create policy "project managers update technical issues" on public.technical_issues
+for update to authenticated using (public.can_manage_project(project_id, organisation_id))
+with check (public.can_manage_project(project_id, organisation_id));
 
 create policy "project members read interfaces" on public.interface_register
 for select to authenticated using (public.has_active_project_access(project_id, organisation_id));
@@ -524,9 +526,9 @@ for insert to authenticated with check (
   public.has_active_project_access(project_id, organisation_id)
   and created_by = (select auth.uid())
 );
-create policy "project members update interfaces" on public.interface_register
-for update to authenticated using (public.has_active_project_access(project_id, organisation_id))
-with check (public.has_active_project_access(project_id, organisation_id));
+create policy "project managers update interfaces" on public.interface_register
+for update to authenticated using (public.can_manage_project(project_id, organisation_id))
+with check (public.can_manage_project(project_id, organisation_id));
 
 create policy "project members read audit history" on public.audit_logs
 for select to authenticated using (
