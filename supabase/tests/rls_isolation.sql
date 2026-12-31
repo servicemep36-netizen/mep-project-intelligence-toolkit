@@ -25,6 +25,8 @@ insert into public.organisation_members(organisation_id,user_id,role,status) val
  ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','20000000-0000-0000-0000-000000000001','owner','active');
 
 insert into public.projects(id,organisation_id,project_code,name,created_by) values
+ ('aaaaaaaa-0000-0000-0000-000000000002','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','A-002-PRIVATE','Project A restricted workspace','10000000-0000-0000-0000-000000000001'),
+insert into public.projects(id,organisation_id,project_code,name,created_by) values
  ('aaaaaaaa-0000-0000-0000-000000000001','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','A-001','Project A','10000000-0000-0000-0000-000000000001'),
  ('bbbbbbbb-0000-0000-0000-000000000001','bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','B-001','Project B','20000000-0000-0000-0000-000000000001');
 
@@ -43,7 +45,7 @@ insert into public.technical_issues(
  '10000000-0000-0000-0000-000000000002'
 );
 
--- A project manager sees Project A, never Project B.
+-- A project manager sees only projects explicitly assigned to them, even within their organisation.
 set role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
 do $$
