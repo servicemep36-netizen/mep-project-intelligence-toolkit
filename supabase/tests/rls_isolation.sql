@@ -95,7 +95,7 @@ end $$;
 
 -- A contractor can read project issues but cannot change priority or close them.
 select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',false);
-do $
+do $$
 declare n integer;
 begin
   update public.technical_issues set status='closed', priority='critical'
@@ -104,7 +104,7 @@ begin
   if n <> 0 then
     raise exception 'SECURITY TEST FAILED: contractor updated issue status/priority';
   end if;
-end $;
+end $$;
 
 -- Contractor cannot see another organisation's project or create a project.
 select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',false);
