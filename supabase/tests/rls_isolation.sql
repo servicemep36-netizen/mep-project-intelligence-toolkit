@@ -35,6 +35,11 @@ insert into public.projects(id,organisation_id,project_code,name,created_by) val
  ('aaaaaaaa-0000-0000-0000-000000000001','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','A-001','Project A','10000000-0000-0000-0000-000000000001'),
  ('bbbbbbbb-0000-0000-0000-000000000001','bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','B-001','Project B','20000000-0000-0000-0000-000000000001');
 
+-- A second project assigned to the same manager verifies that records cannot be moved
+-- between two projects even when the actor has access to both.
+insert into public.projects(id,organisation_id,project_code,name,created_by) values
+ ('aaaaaaaa-0000-0000-0000-000000000003','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','A-003','Project A second workspace','10000000-0000-0000-0000-000000000001');
+
 insert into public.project_members(organisation_id,project_id,user_id,role,status) values
  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','aaaaaaaa-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','project_admin','active'),
  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','aaaaaaaa-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002','mep_manager','active'),
@@ -50,6 +55,9 @@ insert into public.technical_issues(
  '10000000-0000-0000-0000-000000000002'
 );
 
+insert into public.project_members(organisation_id,project_id,user_id,role,status) values
+ ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','aaaaaaaa-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000002','mep_manager','active');
+
 -- A project manager sees only projects explicitly assigned to them, even within their organisation.
 set role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
@@ -62,6 +70,20 @@ begin
     raise exception 'Cross-organisation project data leaked';
   end if;
 end $$;
+
+-- Even a manager assigned to both projects cannot move an existing issue between them.
+do $
+begin
+  begin
+    update public.technical_issues
+       set project_id='aaaaaaaa-0000-0000-0000-000000000003'
+     where reference_code='A-ISSUE-001';
+    raise exception 'SECURITY TEST FAILED: manager moved issue to another project';
+  exception when raise_exception then
+    if sqlerrm = 'SECURITY TEST FAILED: manager moved issue to another project' then raise; end if;
+    if sqlerrm <> 'Project and organisation ownership cannot be changed after record creation' then raise; end if;
+  end;
+end $;
 
 -- Project teammates can read each other's display names, but not unrelated profiles.
 do $$
