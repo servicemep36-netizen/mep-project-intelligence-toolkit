@@ -196,7 +196,7 @@ begin
     'A-ISSUE-VALID','Normal contractor issue','medium','open',
     '10000000-0000-0000-0000-000000000003'
   );
-end $;
+end $$;
 
 -- Contractors cannot create an interface already marked critical or closed.
 do $$
@@ -217,7 +217,7 @@ begin
   exception when insufficient_privilege then
     null;
   end;
-end $;
+end $$;
 
 -- Public/anonymous callers must not execute privileged bootstrap or access helpers.
 reset role;
