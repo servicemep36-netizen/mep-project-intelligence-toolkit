@@ -173,7 +173,7 @@ end $$;
 -- Contractors and other project members may create only open, non-critical records.
 -- A manager can subsequently review and raise priority through the manager update policy.
 select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',false);
-do $
+do $$
 begin
   begin
     insert into public.technical_issues(
@@ -199,7 +199,7 @@ begin
 end $;
 
 -- Contractors cannot create an interface already marked critical or closed.
-do $
+do $$
 begin
   begin
     insert into public.interface_register(
